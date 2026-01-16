@@ -12,6 +12,7 @@ const REST_URL = 'http://localhost:3000/rest'
 
 const jsonHeader = { 'content-type': 'application/json' }
 let authHeader: { Authorization: string, 'content-type': string }
+let authHeaderAnotherUser: { Authorization: string, 'content-type': string }
 
 beforeAll(() => {
   return frisby.post(REST_URL + '/user/login', {
@@ -24,6 +25,17 @@ beforeAll(() => {
     .expect('status', 200)
     .then(({ json }) => {
       authHeader = { Authorization: 'Bearer ' + json.authentication.token, 'content-type': 'application/json' }
+      return frisby.post(REST_URL + '/user/login', {
+        headers: jsonHeader,
+        body: {
+          email: 'bjoern@' + config.get<string>('application.domain'),
+          password: 'bW9jLmxpYW1nQG5yZW9qYg=='
+        }
+      })
+        .expect('status', 200)
+        .then(({ json }) => {
+          authHeaderAnotherUser = { Authorization: 'Bearer ' + json.authentication.token, 'content-type': 'application/json' }
+        })
     })
 })
 
@@ -264,6 +276,62 @@ describe('/api/BasketItems/:id', () => {
       .then(({ json }) => {
         return frisby.del(API_URL + '/BasketItems/' + json.data.id, { headers: authHeader })
           .expect('status', 200)
+      })
+  })
+
+  it('DELETE basket item of another user is forbidden', () => {
+    return frisby.post(API_URL + '/BasketItems', {
+      headers: authHeader,
+      body: {
+        BasketId: 2,
+        ProductId: 11,
+        quantity: 1
+      }
+    })
+      .expect('status', 200)
+      .then(({ json }) => {
+        return frisby.del(API_URL + '/BasketItems/' + json.data.id, { headers: authHeaderAnotherUser })
+          .expect('status', 403)
+          .expect('json', 'error', 'Forbidden')
+      })
+  })
+
+  it('GET basket item of another user is forbidden', () => {
+    return frisby.post(API_URL + '/BasketItems', {
+      headers: authHeader,
+      body: {
+        BasketId: 2,
+        ProductId: 13,
+        quantity: 1
+      }
+    })
+      .expect('status', 200)
+      .then(({ json }) => {
+        return frisby.get(API_URL + '/BasketItems/' + json.data.id, { headers: authHeaderAnotherUser })
+          .expect('status', 403)
+          .expect('json', 'error', 'Forbidden')
+      })
+  })
+
+  it('PUT update basket item of another user is forbidden', () => {
+    return frisby.post(API_URL + '/BasketItems', {
+      headers: authHeader,
+      body: {
+        BasketId: 2,
+        ProductId: 14,
+        quantity: 1
+      }
+    })
+      .expect('status', 200)
+      .then(({ json }) => {
+        return frisby.put(API_URL + '/BasketItems/' + json.data.id, {
+          headers: authHeaderAnotherUser,
+          body: {
+            quantity: 2
+          }
+        })
+          .expect('status', 403)
+          .expect('json', 'error', 'Forbidden')
       })
   })
 })

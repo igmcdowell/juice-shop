@@ -98,3 +98,29 @@ async function quantityCheck (req: Request, res: Response, next: NextFunction, i
     res.status(400).json({ error: res.__('You can order only up to {{quantity}} items of this product.', { quantity: product.limitPerUser.toString() }) })
   }
 }
+
+export function verifyBasketItemOwnership () {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const basketItemId = req.params.id
+    const user = security.authenticatedUsers.from(req)
+
+    if (!user || !user.bid) {
+      return res.status(401).json({ error: 'Unauthorized' })
+    }
+
+    try {
+      const basketItem = await BasketItemModel.findOne({ where: { id: basketItemId } })
+      if (basketItem == null) {
+        return res.status(404).json({ error: 'Basket item not found' })
+      }
+
+      if (basketItem.BasketId !== user.bid) {
+        return res.status(403).json({ error: 'Forbidden' })
+      }
+
+      next()
+    } catch (error) {
+      next(error)
+    }
+  }
+}
