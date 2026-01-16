@@ -5,6 +5,7 @@
 
 import { type Request, type Response, type NextFunction } from 'express'
 import { BasketItemModel } from '../models/basketitem'
+import { BasketModel } from '../models/basket'
 import { QuantityModel } from '../models/quantity'
 import * as challengeUtils from '../lib/challengeUtils'
 
@@ -75,6 +76,38 @@ export function quantityCheckBeforeBasketItemUpdate () {
       } else {
         next()
       }
+    }).catch((error: Error) => {
+      next(error)
+    })
+  }
+}
+
+export function verifyBasketItemOwnership () {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const itemId = req.params.id
+    const user = security.authenticatedUsers.from(req)
+
+    if (!user) {
+      res.status(401).send('{\'error\' : \'Unauthorized\'}')
+      return
+    }
+
+    BasketItemModel.findOne({ where: { id: itemId } }).then((basketItem: BasketItemModel | null) => {
+      if (basketItem == null) {
+        res.status(404).send('{\'error\' : \'Basket item not found\'}')
+        return
+      }
+
+      // Check if the basket item belongs to a basket owned by the authenticated user
+      BasketModel.findOne({ where: { id: basketItem.BasketId, UserId: user.data.id } }).then((basket: BasketModel | null) => {
+        if (basket == null) {
+          res.status(403).send('{\'error\' : \'Access denied\'}')
+          return
+        }
+        next()
+      }).catch((error: Error) => {
+        next(error)
+      })
     }).catch((error: Error) => {
       next(error)
     })
