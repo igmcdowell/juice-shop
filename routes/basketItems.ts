@@ -81,6 +81,30 @@ export function quantityCheckBeforeBasketItemUpdate () {
   }
 }
 
+export function delBasketItemById () {
+  return async (req: Request, res: Response) => {
+    const user = security.authenticatedUsers.from(req)
+    if (!user) {
+      res.status(401).json({ error: 'Unauthorized' })
+      return
+    }
+
+    const basketItem = await BasketItemModel.findOne({ where: { id: req.params.id }, include: [{ association: 'Basket' }] })
+
+    if (basketItem != null) {
+      // @ts-expect-error FIXME Basket association type not properly defined
+      if (basketItem.Basket && basketItem.Basket.UserId == user.data.id) { // eslint-disable-line eqeqeq
+        await BasketItemModel.destroy({ where: { id: req.params.id } })
+        res.status(200).json({ status: 'success', data: 'Basket item deleted successfully.' })
+      } else {
+        res.status(400).json({ status: 'error', data: 'Malicious activity detected.' })
+      }
+    } else {
+      res.status(400).json({ status: 'error', data: 'Basket item not found.' })
+    }
+  }
+}
+
 async function quantityCheck (req: Request, res: Response, next: NextFunction, id: number, quantity: number) {
   const product = await QuantityModel.findOne({ where: { ProductId: id } })
   if (product == null) {
