@@ -81,6 +81,24 @@ export function quantityCheckBeforeBasketItemUpdate () {
   }
 }
 
+export function delBasketItemById () {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const { BasketModel } = await import('../models/basket')
+
+    const basketItem = await BasketItemModel.findOne({
+      where: { id: req.params.id },
+      include: [{ model: BasketModel, required: true }]
+    })
+
+    if (basketItem?.Basket?.UserId === req.body.UserId) {
+      await BasketItemModel.destroy({ where: { id: req.params.id } })
+      res.status(200).json({ status: 'success', data: 'Basket item deleted successfully.' })
+    } else {
+      res.status(400).json({ status: 'error', data: 'Malicious activity detected.' })
+    }
+  }
+}
+
 async function quantityCheck (req: Request, res: Response, next: NextFunction, id: number, quantity: number) {
   const product = await QuantityModel.findOne({ where: { ProductId: id } })
   if (product == null) {
