@@ -4,11 +4,23 @@
  */
 import { type Request, type Response, type NextFunction } from 'express'
 import { UserModel } from '../models/user'
-import { decode } from 'jsonwebtoken'
+import { decode, verify } from 'jsonwebtoken'
 import * as security from '../lib/insecurity'
+import * as utils from '../lib/utils'
 
 async function retrieveUserList (req: Request, res: Response, next: NextFunction) {
   try {
+    const decodedToken = verify(utils.jwtFrom(req), security.publicKey) && decode(utils.jwtFrom(req))
+    const userRole = decodedToken?.data?.role
+
+    if (userRole !== 'admin' && userRole !== 'accounting') {
+      res.status(403).json({
+        status: 'error',
+        error: 'Malicious activity detected'
+      })
+      return
+    }
+
     const users = await UserModel.findAll()
 
     res.json({
